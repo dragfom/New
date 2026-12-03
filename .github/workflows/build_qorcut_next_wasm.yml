@@ -1,0 +1,49 @@
+name: Build Qorcut-Surgical WASM
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'qorcut_next.cpp'
+      - '.github/workflows/build_qorcut_next_wasm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 'latest'
+
+      - name: Compile qorcut_next.cpp to WASM (SIMD128 + 256MB Mobile-Safe Cap)
+        run: |
+          em++ qorcut_next.cpp -O3 -std=c++17 -msimd128 \
+            -s WASM=1 \
+            -s MODULARIZE=1 \
+            -s EXPORT_NAME="createQorcutNext" \
+            -s ENVIRONMENT="web,worker" \
+            -s ALLOW_MEMORY_GROWTH=1 \
+            -s INITIAL_MEMORY=33554432 \
+            -s MAXIMUM_MEMORY=268435456 \
+            -s STACK_SIZE=4194304 \
+            -s EXPORTED_FUNCTIONS='["_qorcut_alloc","_qorcut_free","_qorcut_reset","_qorcut_boolean","_qorcut_out_vert_count","_qorcut_out_tri_count","_qorcut_out_verts_ptr","_qorcut_out_tris_ptr","_qorcut_out_boundary_edges","_qorcut_out_nonmanifold_edges","_qorcut_out_last_ms","_qorcut_out_skipped_pct"]' \
+            -s EXPORTED_RUNTIME_METHODS='["HEAPF32","HEAPU32"]' \
+            -o qorcut_next.js
+          ls -lh qorcut_next.js qorcut_next.wasm
+
+      - name: Commit compiled qorcut_next.js and qorcut_next.wasm
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add qorcut_next.js qorcut_next.wasm
+          git diff --staged --quiet || git commit -m "Build Qorcut-Surgical WASM (qorcut_next.js + qorcut_next.wasm)"
+          git push
+          
