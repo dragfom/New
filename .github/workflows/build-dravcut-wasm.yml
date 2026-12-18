@@ -1,0 +1,44 @@
+name: Build Dravcut WASM32-SIMD128
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten (emsdk)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile Dravcut to WASM32-SIMD128
+        run: |
+          mkdir -p dist
+          em++ -std=c++20 -O3 -msimd128 -include utility \
+            --no-entry \
+            -sALLOW_MEMORY_GROWTH=0 \
+            -sINITIAL_MEMORY=67108864 \
+            -sSTACK_SIZE=524288 \
+            -sMODULARIZE=1 \
+            -sEXPORT_NAME=createDravcutModule \
+            -sENVIRONMENT=web,worker \
+            -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAPU16,HEAPU8 \
+            -sEXPORTED_FUNCTIONS=_dravcut_init,_dravcut_get_input_soup_ptr,_dravcut_get_input_soup_cap_tris,_dravcut_import_target,_dravcut_apply_boolean_soup,_dravcut_apply_boolean_box,_dravcut_get_gpu_vbo_ptr,_dravcut_get_gpu_vbo_vert_count,_dravcut_get_gpu_ibo_ptr,_dravcut_get_gpu_ibo_index_count,_dravcut_get_gpu_chunk_count,_dravcut_get_stat_tris,_dravcut_get_stat_verts,_dravcut_get_stat_unmatched,_dravcut_get_stat_health,_dravcut_get_stat_planes_live,_dravcut_get_stat_heap_used,_dravcut_get_stat_scratch_peak \
+            dravcut_engine.cpp -o dist/dravcut.js
+          ls -lh dist/
+
+      - name: Upload WASM Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dravcut-wasm-dist
+          path: |
+            dist/dravcut.js
+            dist/dravcut.wasm
+          if-no-files-found: error
